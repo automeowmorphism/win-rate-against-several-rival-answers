@@ -1,0 +1,392 @@
+\documentclass[11pt]{amsart}
+\usepackage{amssymb}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype,enumitem,booktabs}
+\usepackage[margin=1.1in]{geometry}
+\usepackage[hidelinks,pdfauthor={}]{hyperref}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{maintheorem}{Theorem}
+\renewcommand{\themaintheorem}{\Alph{maintheorem}}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\setlist[enumerate,1]{label=\textup{(\arabic*)},leftmargin=2.2em}
+\numberwithin{equation}{section}
+\emergencystretch=1.5em
+
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\Pro}{\mathbb P}
+\newcommand{\abs}[1]{\lvert #1\rvert}
+\newcommand{\lean}[1]{{\small\texttt{\detokenize{#1}}}}
+\newcommand{\any}{\varphi}
+\newcommand{\ind}{\psi}
+\newcommand{\gen}{f}
+
+\title{The win rate against several rival answers}
+\thanks{Claude Opus 5.6 of Anthropic found proofs of Theorems~\ref{thm:any}--\ref{thm:general} on paper, wrote the formal proofs in Lean, and wrote this paper. GPT-6.3 Astra of OpenAI first showed that Property~1 alone does not give the rates in Theorems~\ref{thm:any} and~\ref{thm:ind}, found the construction for Theorem~\ref{thm:natural}, checked the proofs on paper, and wrote the formal statements. The proofs of the six main theorems have been checked in Lean.}
+\date{December 2026}
+\subjclass[2020]{Primary 91A05; Secondary 91B12, 91B14, 68T05}
+\keywords{pluralistic alignment, random utility, Plackett--Luce model, stable lottery, minimax theorem}
+
+\begin{document}
+
+\begin{abstract}
+Let $k=q\ell+r$ with $0\le r<\ell$. Suppose that there are finitely many possible answers, and that every copy of an answer has an independent random utility, whose distribution depends only on the user and the answer. Then for every population of users we can choose $k$ answers at random so that, against any $\ell$ answers of a rival, a random user finds one of ours at least as good as all of the rival's with probability at least $\frac q{q+1}+\frac r{\ell(q+1)(q+2)}$. This number is best possible. For independent draws from one distribution, the best number is $1-\frac\ell{k+1}\bigl(1-(1-\frac1\ell)^{k+1}\bigr)$. Cai and Zheng (2026) asked for the best rate. They proved the lower bound $\max\{0,\frac{k+1-\ell}{k+1}\}$ from three simple properties of the preferences, and the upper bound $\frac k{k+\ell}$. Their lower bound is best possible if only these properties are assumed. For our own lower bounds we answer a known rival with draws from the rival's distribution, and use the minimax theorem. For arbitrary policies and $\ell$ dividing $k$, this argument is due to Jiang, Munagala and Wang (2020). Our six main theorems are formalized in Lean~4 with Mathlib. The lower bound of Cai and Zheng is not part of the formalization.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}
+
+Users can disagree about which answer to a question is best. If a system shows several answers, more users may find one that they like. Cai and Zheng \cite{CZ} study how well this can work. In their setting we show $k$ answers, which we may choose at random, and a rival shows $\ell$ answers. We win if a random user finds one of our answers at least as good as all answers of the rival. For $\ell=1$ they prove that some policy wins with probability at least $k/(k+1)$ against every rival, and that no larger number is possible in general. For $\ell\ge2$ they ask for the best rate, and give a lower and an upper bound that differ. They write: ``Closing this gap is an interesting direction for future work'' \cite[Section~5]{CZ}. Their definition allows every random choice of $k$ answers, and the policies that they construct show $k$ independent draws from one distribution. If the preferences come from random utilities, we determine the best rate in both cases, for answers that may be chosen together and for independent draws. For the more general preferences for which they prove their lower bound, we show that it is best possible.
+
+\subsection*{Setting}
+Throughout, $k,\ell\ge1$ are integers. A \emph{population} consists of a finite nonempty set $Y$ of answers, a probability space of users and, for every user $\omega$ and every answer $y$, a probability distribution $Q_{\omega,y}$ on $\R$, which depends measurably on $\omega$. We show a list $s\in Y^k$ and the rival a list $t\in Y^\ell$. For given $\omega$, $s$ and $t$, every copy of an answer $y$ in the two lists gets its own utility, drawn from $Q_{\omega,y}$, and all these utilities are independent. We \emph{win} if the largest utility in $s$ is at least the largest utility in $t$. So ties count for us. These are the random utility preferences of \cite[Section~5.1]{CZ}. Two special cases are important:
+\begin{itemize}[leftmargin=1.8em]
+\item If all $Q_{\omega,y}$ are point masses at different numbers for different $y$, each user has a strict \emph{ranking} of the answers. All copies of an answer are equally good, and we also win if our best answer is the same as the rival's.
+\item If $Q_{\omega,y}$ is the distribution of $\rho_\omega(y)+\xi$, where $\xi$ has the standard Gumbel distribution and $\rho_\omega(y)$ is a real number, the population is a \emph{mixture of Plackett--Luce preferences}. Then user $\omega$ prefers our list $s$ with probability $a/(a+b)$, where $a$ is the sum of $e^{\rho_\omega(y)}$ over the entries $y$ of $s$, counting every copy, and $b$ is the same sum over $t$ [\lean{plackettLuce_winGiven}].
+\end{itemize}
+
+A \emph{policy} with $k$ answers is a probability distribution $\pi$ on $Y^k$. It is \emph{independent} if $\pi=p^{\otimes k}$ for a distribution $p$ on $Y$, that is, if the $k$ answers are independent draws from $p$. The lists of the two sides and the user are drawn independently. We consider classes of policies, for us and for the rival. We say that $\alpha$ is the \emph{best rate} for our class against the class of the rival if
+\begin{enumerate}[label=\textup{(\roman*)}]
+\item for every population there is a policy in our class that wins with probability at least $\alpha$ against every policy in the class of the rival, and
+\item there is a population in which, for every policy in our class, some policy in the class of the rival holds our win probability to at most $\alpha$.
+\end{enumerate}
+The policy in (i) may depend on the population, but not on the rival. The set $Y$ is part of the population, so (i) is about all finite sets of answers, and in (ii) we may choose the set. In \cite{CZ} there are finitely many questions to the system. Our results apply to each question separately.
+
+\subsection*{Results}
+The names in brackets refer to the statements in our Lean files, see Section~\ref{sec:lean}. We write $k=q\ell+r$ with integers $q\ge0$ and $0\le r<\ell$. Put
+\[
+\any(k,\ell)=\frac q{q+1}+\frac r{\ell(q+1)(q+2)},\qquad
+\ind(k,\ell)=1-\frac\ell{k+1}\Bigl(1-\bigl(1-\tfrac1\ell\bigr)^{k+1}\Bigr).
+\]
+
+\begin{maintheorem}[\lean{anyPolicy_rate}]\label{thm:any}
+The best rate for arbitrary policies against arbitrary policies is $\any(k,\ell)$.
+\end{maintheorem}
+
+\begin{maintheorem}[\lean{independentPolicy_rate}]\label{thm:ind}
+The best rate for independent policies against arbitrary policies is $\ind(k,\ell)$.
+\end{maintheorem}
+
+If the rival's answers are independent draws from one distribution, the two rates coincide. For independent policies this is \cite[Theorem~6]{CZ}, and the upper bound for arbitrary policies follows from an example of \cite{CZ} too. We include the theorem for comparison.
+
+\begin{maintheorem}[\lean{independentRival_rate}]\label{thm:indrival}
+Against independent policies, the best rate is $k/(k+\ell)$, both for arbitrary and for independent policies.
+\end{maintheorem}
+
+In the example that shows that Theorems~\ref{thm:any} and~\ref{thm:ind} are best possible, each user has fresh utilities for one answer and fixed utilities for the others. For the two special cases above neither bound can be replaced by a larger number, although we do not claim that a single population attains it.
+
+\begin{maintheorem}[\lean{rankings_sharp}, \lean{plackettLuce_sharp}]\label{thm:sharp}
+For every $\varepsilon>0$ there is a population of strict rankings in which every policy can be held to at most $\any(k,\ell)+\varepsilon$, and every independent policy to at most $\ind(k,\ell)+\varepsilon$. There is also a mixture of Plackett--Luce preferences with both properties.
+\end{maintheorem}
+
+Cai and Zheng prove for every population that some independent policy wins with probability at least
+\[
+\gen(k,\ell)=\max\Bigl\{0,\frac{k+1-\ell}{k+1}\Bigr\}
+\]
+against every rival \cite[Theorem~5]{CZ}. They use only three properties of the preferences, which they list with a fourth as Property~1. We recall them in Section~\ref{sec:general}. Their theorem therefore holds for many preferences that do not come from random utilities. For this larger class it is best possible.
+
+\begin{maintheorem}[\lean{generalPreferences_sharp}]\label{thm:general}
+For all $k$ and $\ell$ there is a preference with all four parts of Property~1 of \cite{CZ} for which every policy with $k$ answers can be held to at most $\gen(k,\ell)$ by a policy with $\ell$ answers.
+\end{maintheorem}
+
+In the example for Theorem~\ref{thm:general}, winning strictly can be more likely than winning or drawing. Property~1 allows this, but one may want to exclude it. We call a preference \emph{natural} if a strict win is never more likely than a win or a draw, and if more answers never make a strict win less likely for the side that adds them, or more likely for the other side.
+
+\begin{maintheorem}[\lean{naturalPreferences_sharp}]\label{thm:natural}
+For all $k$, $\ell$ and $\varepsilon>0$ there is a natural preference with parts \textup{(1)--(3)} of Property~1 for which every independent policy with $k$ answers can be held to at most $\gen(k,\ell)+\varepsilon$ by a policy with $\ell$ answers.
+\end{maintheorem}
+
+So if parts (1)--(3) of Property~1 are all that we assume, \cite[Theorem~5]{CZ} gives the best rate, and it does not become better if we also assume part (4). For independent policies, no larger number is possible for all natural preferences with parts (1)--(3) either. The better rates in Theorems~\ref{thm:any} and~\ref{thm:ind} use that each copy of an answer has a utility of its own. For the lower bound $\gen(k,\ell)$ itself we rely on \cite{CZ}. It is not part of our formal proof.
+
+\subsection*{An example with two groups of users}
+Let $k=\ell=2$. There are two answers and two groups of users of equal size. A user of group $i$ gives each copy of answer~$i$ a fresh utility that is uniform on $(0,1)$, and the other answer the utility~$0$. The rival shows both answers.
+
+If we also show both answers, then every user compares one copy from us with one copy from the rival, and we win with probability $\frac12=\any(2,2)$. If we draw our two answers independently, each of the two with probability $\frac12$, there are two cases. With probability $\frac12$ the draws differ, and we win with probability $\frac12$. Otherwise we show one answer twice. Then we win with probability $\frac23$ in one group and never in the other, which gives $\frac13$. Together this is
+\[
+\tfrac12\cdot\tfrac12+\tfrac12\cdot\tfrac13=\tfrac5{12}=\ind(2,2).
+\]
+Theorems~\ref{thm:any} and~\ref{thm:ind} say that we can reach these two numbers against every rival, in every population. For general preferences, $\gen(2,2)=\frac13$ is the best number that we can guarantee.
+
+\subsection*{The price of independent answers}
+Both rates are averages of the function $x/(x+1)$, which is increasing and concave. Suppose the users fall into $\ell$ groups of equal size, as in our example for the upper bounds, and the rival shows one answer for each group. If we show $n$ answers for a user's group, we win with probability $n/(n+1)$ there. An arbitrary policy can spread the $k$ answers as evenly as possible, and $\any(k,\ell)$ is the average of $n/(n+1)$ if $n$ is $q+1$ for $r$ of the $\ell$ groups and $q$ for the others. If the answers are independent, the number of answers for a group fluctuates. It is best to make all groups equally likely. Then the number has a binomial distribution with mean $k/\ell$, and $\ind(k,\ell)$ is the average of $n/(n+1)$ for this distribution. The difference between the two rates is the price of this fluctuation. It is zero for $k=1$ or $\ell=1$, and positive otherwise. Table~\ref{tab:values} shows some values.
+
+\begin{table}[ht]
+\footnotesize
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+$(k,\ell)$&$(1,2)$&$(2,2)$&$(3,2)$&$(4,2)$&$(5,5)$&$(10,5)$&$(10,10)$\\
+\midrule
+independent rival, $k/(k+\ell)$&$.333$&$.500$&$.600$&$.667$&$.500$&$.667$&$.500$\\
+arbitrary policies, $\any(k,\ell)$&$.250$&$.500$&$.583$&$.667$&$.500$&$.667$&$.500$\\
+independent policies, $\ind(k,\ell)$&$.250$&$.417$&$.531$&$.613$&$.385$&$.584$&$.376$\\
+general preferences, $\gen(k,\ell)$&$0$&$.333$&$.500$&$.600$&$.167$&$.545$&$.091$\\
+\bottomrule
+\end{tabular}
+\bigskip
+\caption{The four rates for some small values.}\label{tab:values}
+\end{table}
+
+If $\ell\to\infty$ and $k/\ell$ tends to a number $u>0$, then $\ind(k,\ell)$ tends to $1-(1-e^{-u})/u$. For $k=\ell$ the limit is $1/e$, while $\any(\ell,\ell)=\frac12$. To win half of the time against every rival, $k=\ell$ answers are enough if we may choose them together. With independent answers we need about $1.6\,\ell$ for large $\ell$, and for general preferences $k=2\ell-1$ independent answers are enough, by \cite[Theorem~5]{CZ}.
+
+\subsection*{What this means for showing several answers}
+A common way to get several answers from a language model is to sample it several times, with the same question and independent randomness. This is an independent policy. Theorems~\ref{thm:any} and~\ref{thm:ind} compare such policies with choosing the answers together, in the worst case over all populations. In this worst case, choosing them together improves the win rate that we can guarantee by $\any(k,\ell)-\ind(k,\ell)$, which is positive for $k,\ell\ge2$. The theorems do not say that such a gain occurs for a given model or a given question. They assume that every user finds the best of the answers on the screen. The good policy depends on the population, which we take as known. Our proofs show that this policy exists, but they give no efficient algorithm and no method of training.
+
+\subsection*{Ideas of the proofs}
+For the lower bounds we first suppose that we know the rival's policy $\sigma$, but not the list that the rival draws from it. By the minimax theorem, if we have a good reply to each $\sigma$, then we also have one policy that is good against all of them. We reply with draws from $\sigma$ itself. Given the user, let $F(m)$ be the probability that all utilities in a random list from $\sigma$ are less than $m$. If we show $n$ independent lists from $\sigma$, all our utilities are less than $m$ with probability $F(m)^n$. If $M$ is the largest utility of the rival, then $\E F(M)^n\le1/(n+1)$, because each of $n+1$ lists from the same distribution has the same chance to be strictly better than all the others. For $k=q\ell$ this proves the lower bound in Theorem~\ref{thm:any}. If $r>0$, we have room for only $r$ positions of one more list. We choose them so that every position of this list is included with probability $r/\ell$. Then they contain a best answer of the list with probability at least $r/\ell$. For independent answers, we draw a new list from $\sigma$ for each answer, and take the entry at a random position. It is a best answer of its list with probability at least $1/\ell$. For independent policies the minimax theorem needs an extra argument, since a mixture of independent policies need not be independent. It applies to the distribution $p$ of a single answer, because the loss is a convex function of $p$.
+
+The upper bounds come from the population with $\ell$ groups. In Theorem~\ref{thm:sharp} each group has many answers of its own, in random order.
+
+\subsection*{Earlier work}
+The question and the setting are from Cai and Zheng \cite{CZ}. For $\ell=1$ all our rates equal $k/(k+1)$, which is their result. For the upper bound with rankings and $\ell=1$ they also use a random order of many answers. For arbitrary rivals and $\ell\ge2$ they prove the lower bound $\gen(k,\ell)$ for independent policies. If all answers are equally good, the win probability is $k/(k+\ell)$ for Plackett--Luce preferences, and this gives their upper bound for all policies. By Theorem~\ref{thm:any}, arbitrary policies attain it exactly when $\ell$ divides $k$ (Remark~\ref{rem:compare}). Independent policies attain it only for $\ell=1$.
+
+A closely related question appears in social choice, where a committee of $k$ candidates is chosen at random, and an opponent proposes another committee of $\ell$ candidates. Cheng, Jiang, Munagala and Wang \cite{CJMW} introduced \emph{stable lotteries} for this situation and proved that they exist if the voters rank the candidates or approve some of them. Such a lottery loses against every committee of $\ell\le k$ candidates with probability less than $\ell/k$. In their paper on approximately stable committees, Jiang, Munagala and Wang \cite{JMW} have a lemma for an opponent whose committees all have the same size $\ell\le k$. They draw $\lfloor k/\ell\rfloor$ independent committees from the opponent's lottery and show their union, and find that it loses with probability at most $1/(\lfloor k/\ell\rfloor+1)$. If $\ell$ divides $k$, this is the number in Theorem~\ref{thm:any}, and our proof is the same, except that we keep every copy of an answer that is drawn more than once. What we add to this argument is to keep a part of a list: $r$ positions of one more list for Theorem~\ref{thm:any}, and one position of each of $k$ lists for Theorem~\ref{thm:ind}. Our examples for the upper bounds put $\ell$ copies of the examples of \cite{CZ} for $\ell=1$ side by side. We have not found the rates $\any(k,\ell)$ and $\ind(k,\ell)$ in earlier work.
+
+Eckersley \cite{Eck} proved recently that stable lotteries exist for all monotone preferences on committees and all positive subadditive costs. For candidates of equal cost, Theorem~1 of \cite{Eck} gives one lottery that loses with probability less than $\ell/(k+1)$ for all $\ell\le k$ at the same time. For $\ell\ge2$ this number is larger than $1-\any(k,\ell)$. But that theorem allows voters to care about combinations of candidates, and the lottery does not depend on $\ell$. For opponents of one fixed size, the proof there also gives $1/(\lfloor k/\ell\rfloor+1)$. For fixed committees instead of lotteries, and a single opposing candidate, there is a large literature on Condorcet winning sets and undominated committees, see \cite{CLRVW} and the references there.
+
+\section{Losing against a known rival}\label{sec:race}
+
+We \emph{lose} if some utility of the rival is larger than all of ours. The win probability is one minus the probability of losing.
+
+\begin{lemma}\label{lem:race}
+Let $\nu$ be a probability distribution on $\R$, put $F(m)=\nu((-\infty,m))$, and let $M$ have the distribution $\nu$. Then $\E F(M)^n\le\frac1{n+1}$ for every integer $n\ge0$.
+\end{lemma}
+\begin{proof}
+Let $M_0,\dots,M_n$ be independent with distribution $\nu$. The number $\E F(M)^n$ is the probability that $M_0$ is larger than each of $M_1,\dots,M_n$. For $i=0,\dots,n$, the event that $M_i$ is larger than all the others has the same probability. These $n+1$ events exclude each other.
+\end{proof}
+
+\begin{lemma}\label{lem:known}
+Fix a user $\omega$ and a policy $\sigma$ of the rival. Let $F(m)$ be the probability that all utilities in a random list from $\sigma$ are less than $m$. Suppose that we show a random list, chosen independently of the rival's list, and that for every $m\in\R$ all its utilities are less than $m$ with probability at most $\sum_{n=0}^Na_nF(m)^n$, where $a_0,\dots,a_N\ge0$. Then this user makes us lose with probability at most $\sum_{n=0}^N\frac{a_n}{n+1}$.
+\end{lemma}
+\begin{proof}
+Let $M$ be the largest utility in the rival's list, and $\nu$ its distribution. Then $F(m)=\nu((-\infty,m))$. We lose exactly if all our utilities are less than $M$. Given $\omega$, our list with its utilities is independent of $M$. So the probability of losing is at most $\E\sum_na_nF(M)^n$, and Lemma~\ref{lem:race} applies.
+\end{proof}
+
+\section{The lower bounds}\label{sec:lower}
+
+\begin{lemma}\label{lem:window}
+Let $0\le w\le\ell$, and let $F_1,\dots,F_\ell\in[0,1]$. Choose a starting position in $\{1,\dots,\ell\}$ uniformly at random, and let $J$ consist of $w$ cyclically consecutive positions, beginning with this one. For $w=0$ let $J=\emptyset$. Then
+\[
+\E\prod_{j\in J}F_j\le\Bigl(1-\frac w\ell\Bigr)+\frac w\ell\prod_{j=1}^\ell F_j .
+\]
+\end{lemma}
+\begin{proof}
+Let $E_1,\dots,E_\ell$ be independent events, independent of $J$, where $E_j$ has probability $F_j$. The left side is the probability that $E_j$ occurs for all $j\in J$. If not all $E_j$ occur, let $j_0$ be the smallest index for which $E_{j_0}$ fails. It lies in $J$ with probability $w/\ell$. So if $P=\prod_jF_j$ is the probability that all events occur, the left side is at most $P+(1-P)(1-\frac w\ell)$, which is the right side.
+\end{proof}
+
+\begin{proposition}\label{prop:anylower}
+For every population there is a policy with $k$ answers that wins with probability at least $\any(k,\ell)$ against every policy with $\ell$ answers.
+\end{proposition}
+\begin{proof}
+First let the rival's policy $\sigma$ be known. Draw $q$ independent lists from $\sigma$ and show all their $q\ell$ entries. Draw one more list from $\sigma$, and show its entries at $r$ cyclically consecutive positions, where the first position is uniformly random. Together these are $k$ answers.
+
+Fix a user and let $F$ be as in Lemma~\ref{lem:known}. All utilities in the first $q$ lists are less than $m$ with probability $F(m)^q$. For a fixed list $t$, let $F_j$ be the probability that the utility of its entry at $j$ is less than $m$. By Lemma~\ref{lem:window} with $w=r$, all utilities at the $r$ chosen positions of $t$ are less than $m$ with probability at most $(1-\frac r\ell)+\frac r\ell\prod_jF_j$. We average over $t$, and see that all our $k$ utilities are less than $m$ with probability at most
+\[
+\Bigl(1-\frac r\ell\Bigr)F(m)^q+\frac r\ell F(m)^{q+1}.
+\]
+By Lemma~\ref{lem:known} we lose with probability at most
+\[
+\Bigl(1-\frac r\ell\Bigr)\frac1{q+1}+\frac r\ell\cdot\frac1{q+2}=\frac1{q+1}-\frac r{\ell(q+1)(q+2)}=1-\any(k,\ell).
+\]
+This holds for every user, and our policy does not depend on the user. So it also holds on average over the users.
+
+The probability of losing is linear in our policy $\pi$ and linear in $\sigma$, and both range over simplices. By the minimax theorem, some $\pi$ loses with probability at most $1-\any(k,\ell)$ against every $\sigma$.
+\end{proof}
+
+\begin{proposition}\label{prop:indlower}
+For every population there is a distribution $p$ on $Y$ such that the policy $p^{\otimes k}$ wins with probability at least $\ind(k,\ell)$ against every policy with $\ell$ answers.
+\end{proposition}
+\begin{proof}
+Again let $\sigma$ be known first. Let $p$ be the distribution of the entry at a uniformly random position of a random list from $\sigma$. Fix a user and let $F$ be as in Lemma~\ref{lem:known}. By Lemma~\ref{lem:window} with $w=1$, averaged over the lists, the utility of one answer drawn from $p$ is less than $m$ with probability at most $(1-\frac1\ell)+\frac1\ell F(m)$. So the utilities of all our $k$ independent answers are less than $m$ with probability at most
+\[
+\Bigl(1-\frac1\ell+\frac1\ell F(m)\Bigr)^k=\sum_{n=0}^k\binom kn\ell^{-n}\Bigl(1-\frac1\ell\Bigr)^{k-n}F(m)^n .
+\]
+By Lemma~\ref{lem:known}, and since $\frac1{n+1}=\int_0^1x^n\,dx$, we lose with probability at most
+\[
+\int_0^1\Bigl(1-\frac1\ell+\frac x\ell\Bigr)^kdx=\frac\ell{k+1}\Bigl(1-\bigl(1-\tfrac1\ell\bigr)^{k+1}\Bigr)=1-\ind(k,\ell).
+\]
+
+It remains to find one $p$ that works against every $\sigma$. Fix a user and a list $t$ of the rival, and let $M$ be the largest utility in $t$. For $y\in Y$ let $G_y(m)=Q_{\omega,y}((-\infty,m))$. We lose with probability
+\begin{equation}\label{eq:convex}
+\E\Bigl(\sum_{y\in Y}p(y)G_y(M)\Bigr)^k .
+\end{equation}
+The sum is a nonnegative linear function of $p$, and $x\mapsto x^k$ is convex for $x\ge0$. So \eqref{eq:convex} is convex in $p$, and it is a polynomial in $p$, so it is continuous. Both facts remain true for the average over the users and over $t$. This average is linear in $\sigma$. By Sion's minimax theorem \cite{Sion} there is a $p$ that loses with probability at most $1-\ind(k,\ell)$ against every $\sigma$.
+\end{proof}
+
+\section{The upper bounds}\label{sec:upper}
+
+Let $Y=\{1,\dots,\ell\}$, and let there be $\ell$ equally likely users. User $i$ gives each copy of answer~$i$ a utility that is uniform on $(0,1)$, and all other answers the utility $0$. The rival shows every answer once.
+
+Suppose that our list contains answer $i$ exactly $n_i$ times. User $i$ compares $n_i$ copies of answer $i$ from us with one copy from the rival, and all other utilities are $0$. So we lose with probability $\frac1{n_i+1}$ for this user, and
+\begin{equation}\label{eq:cost}
+\frac1\ell\sum_{i=1}^\ell\frac1{n_i+1}
+\end{equation}
+is the probability of losing.
+
+\begin{lemma}\label{lem:cost}
+\begin{enumerate}[label=\textup{(\roman*)}]
+\item For all integers $n_1,\dots,n_\ell\ge0$ with sum $k$, the number \eqref{eq:cost} is at least $1-\any(k,\ell)$.
+\item If $n_i$ is the number of entries $i$ among $k$ independent draws from a distribution on $\{1,\dots,\ell\}$, then the expected value of \eqref{eq:cost} is at least $1-\ind(k,\ell)$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+(i) The function $1/(n+1)$ is convex, so the sum is smallest if the $n_i$ are as equal as possible. To prove this, we compare the function with the line through its values at $q$ and $q+1$. For every integer $n\ge0$ we have
+\begin{equation}\label{eq:chord}
+\frac1{n+1}\ge\frac1{q+1}-\frac{n-q}{(q+1)(q+2)} .
+\end{equation}
+Indeed, the difference of the two sides is $(n-q)(n-q-1)/((n+1)(q+1)(q+2))$, and the product of two consecutive integers is not negative. We take the average of \eqref{eq:chord} over $n=n_1,\dots,n_\ell$. Since $\frac k\ell-q=\frac r\ell$, the right side becomes $1-\any(k,\ell)$.
+
+(ii) Let $p_i$ be the probability of $i$. Then $n_i$ has a binomial distribution, and
+\[
+\E\frac1{n_i+1}=\int_0^1\E x^{n_i}\,dx=\int_0^1(1-p_i+p_ix)^k\,dx .
+\]
+For each $x$ the integrand is a convex function of $p_i$ on $[0,1]$, and the average of the $p_i$ is $1/\ell$. So the average over $i$ is at least $\int_0^1(1-\frac1\ell+\frac x\ell)^k\,dx=1-\ind(k,\ell)$.
+\end{proof}
+
+By this lemma, the rival's policy above holds every policy to at most $\any(k,\ell)$, and every independent policy to at most $\ind(k,\ell)$. With Propositions~\ref{prop:anylower} and~\ref{prop:indlower} this proves Theorems~\ref{thm:any} and~\ref{thm:ind}.
+
+\begin{remark}\label{rem:compare}
+The identities $1-\any(k,\ell)=\E\frac1{n+1}$, for $n$ with mean $k/\ell$ and values in $\{q,q+1\}$, and $1-\ind(k,\ell)=\E\frac1{n+1}$, for $n$ binomial with parameters $k$ and $1/\ell$, prove what we said in the introduction. Since $x/(x+1)$ is strictly concave, $\any(k,\ell)\le k/(k+\ell)$, with equality exactly if $\ell$ divides $k$. If $k,\ell\ge2$, the binomial distribution gives positive probability to $0$, $1$ and $2$, and at least one of these is not in $\{q,q+1\}$. For this one \eqref{eq:chord} is strict, so $\ind(k,\ell)<\any(k,\ell)$.
+\end{remark}
+
+\section{Independent rivals}\label{sec:indrival}
+
+\begin{proof}[Proof of Theorem~\ref{thm:indrival}]
+We repeat the argument of \cite[Theorem~6]{CZ}. Let $L(p,p')$ be the probability of losing if we use $p^{\otimes k}$ and the rival uses $p'^{\otimes\ell}$. As in \eqref{eq:convex}, it is convex in $p$. In the same way, if we fix the user and our list, and $M'$ is our largest utility, then we win with probability $\E(\sum_yp'(y)Q_{\omega,y}((-\infty,M']))^\ell$. This is convex in $p'$, so $L$ is concave in $p'$. If $p=p'$, then for each user all $k+\ell$ utilities are independent with the same distribution. So nothing changes if we first draw all utilities and then hand them to the two sides in a uniformly random order. Fix one of the largest utilities. If we lose, it went to the rival, and this has probability $\ell/(k+\ell)$. So for every $p'$ there is a $p$ with $L(p,p')\le\ell/(k+\ell)$, and Sion's theorem gives one $p$ for all $p'$. The policy $p^{\otimes k}$ is independent, so this proves the lower bound for both classes.
+
+For the upper bound let $Y$ have one element, and let all utilities have the standard Gumbel distribution. Then all policies are the same, and we win with probability exactly $k/(k+\ell)$.
+\end{proof}
+
+\section{Rankings and Plackett--Luce preferences}\label{sec:sharp}
+
+\begin{proof}[Proof of Theorem~\ref{thm:sharp}]
+Let $Y=\{1,\dots,\ell\}\times\{1,\dots,N\}$. We call $\{i\}\times\{1,\dots,N\}$ the group $i$ of answers. A user is a pair $(i,\tau)$, where $i\in\{1,\dots,\ell\}$ and $\tau$ is a ranking of $Y$, and all pairs are equally likely. User $(i,\tau)$ prefers all answers of group $i$ to all other answers, and otherwise follows $\tau$. The rival draws $c\in\{1,\dots,N\}$ uniformly at random and shows $(1,c),\dots,(\ell,c)$.
+
+Let $n_i$ be the number of our answers in group $i$, counted with repetitions. We fix $i$, and average over $\tau$ and $c$. The answer $(i,c)$ is on our list for at most $n_i$ values of $c$. For all other $c$, it is better than all our answers with probability at least $\frac1{n_i+1}$, since we show at most $n_i$ different answers of group $i$, and all orders of this group are equally likely. So the probability of losing is at least
+\[
+\frac1\ell\sum_{i=1}^\ell\Bigl(1-\frac{n_i}N\Bigr)\frac1{n_i+1}\ge\frac1\ell\sum_{i=1}^\ell\frac1{n_i+1}-\frac kN .
+\]
+By Lemma~\ref{lem:cost}, applied to the groups of our answers, this is at least $1-\any(k,\ell)-\frac kN$ for every policy, and at least $1-\ind(k,\ell)-\frac kN$ for every independent policy. With $N\ge k/\varepsilon$ this proves the statement on rankings.
+
+For Plackett--Luce preferences, number the answers for each user from the worst to the best by $1,2,\dots,\abs Y$. Let the reward $\rho_\omega(y)$ be $R$ times the number of $y$, with $R>0$. If the best answer of the rival is better than all of ours for this user, we win with probability at most $ke^{-R}$, by the formula for $a/(a+b)$ in the introduction. So we lose with probability at least $1-\any(k,\ell)-\frac kN-ke^{-R}$, and in the same way for independent policies. We take $N$ and $R$ large.
+
+The formula itself is well known, see \cite{CZ}. If $\xi$ has the standard Gumbel distribution, then $e^{-\xi}$ has the exponential distribution with rate $1$, so $e^{-(\rho+\xi)}$ is exponential with rate $e^\rho$. The smallest of several independent exponential variables is exponential, and its rate is the sum of the rates. For two independent exponential variables with rates $a$ and $b$, the first is smaller with probability $a/(a+b)$.
+\end{proof}
+
+\section{General preferences}\label{sec:general}
+
+Here a \emph{preference} on a finite nonempty set $Y$ consists of two numbers $W(S,T)$ and $V(S,T)$ in $[0,1]$ for all finite multisets $S$, $T$ of elements of $Y$. In a model with users, $W(S,T)$ is the probability that $S$ is strictly better than $T$, and $V(S,T)$ is the probability that $S$ is at least as good as $T$. But the conditions below do not imply that $W$ and $V$ come from such a model. A list is identified with the multiset of its entries, and we count elements of multisets with multiplicity. As before, policies are compared by averaging over independent lists. Property~1 of \cite{CZ} asks for the following.
+\begin{enumerate}
+\item $V(S,T)+W(T,S)=1$ for all $S$ and $T$.
+\item For every distribution $p$ on $Y$ and every $n\ge1$, if $S$ consists of $n$ independent draws from $p$ and $y$ is one more independent draw from $p$, then $\E V(S,\{y\})\ge1-\frac1{n+1}$.
+\item $W(S_1+S_2,T)\le W(S_1,T)+W(S_2,T)$ for all $S_1$, $S_2$ and $T$.
+\item For every $y$, the function $S\mapsto V(S,\{y\})$ is $0$ for the empty multiset, it does not decrease if we add an answer, and the increase from adding an answer $z$ to $S$ does not grow if $S$ becomes larger.
+\end{enumerate}
+In \cite{CZ}, part (1) is stated for policies with at least one answer. This follows from (1) by averaging, and it gives (1) for nonempty $S$ and $T$ if we take policies that show a fixed list. We ask for (1) also if $S$ or $T$ is empty. The preference is \emph{natural} if $W(S,T)\le V(S,T)$ for all $S$ and $T$, and $W(S,T)$ does not decrease if we add an answer to $S$, and does not increase if we add an answer to $T$. For random utilities all of this is true if the largest utility in the empty multiset is $-\infty$, see the appendix of \cite{CZ} for (1)--(4).
+
+The lower bound $\gen(k,\ell)$ follows from (1)--(3) as in \cite[Theorem~5]{CZ}. For $\ell=1$ there is an independent policy that wins with probability at least $\frac k{k+1}$ against every single answer, by (1), (2) and a result on the equilibria of a game with $k+1$ players. By (3) it loses against $\ell$ answers with probability at most $\frac\ell{k+1}$. We now show that nothing better is true in general.
+
+\begin{proof}[Proof of Theorem~\ref{thm:general}]
+Let $Y$ have a single element. A multiset is then just a number. For integers $a,b\ge0$ let
+\[
+W(a,b)=\min\Bigl\{1,\frac a{b+1}\Bigr\},\qquad V(a,b)=1-W(b,a).
+\]
+Part (1) holds by definition. We have $V(n,1)=1-\frac1{n+1}$, which gives (2). This expression is $0$ for $n=0$, and it is increasing and concave in $n$, which gives (4). Part (3) follows from $\min\{1,x+y\}\le\min\{1,x\}+\min\{1,y\}$ for $x,y\ge0$. Each side has only one policy, and we win with probability
+\[
+V(k,\ell)=1-\min\Bigl\{1,\frac\ell{k+1}\Bigr\}=\gen(k,\ell).\qedhere
+\]
+\end{proof}
+
+This preference is not natural, because $W(2,2)=\frac23$ and $V(2,2)=\frac13$. For Theorem~\ref{thm:natural} we use that independent answers cannot avoid repetitions. The rival will repeat one answer $\ell$ times. We let a repeated answer count only if it dominates every repeated answer of the other side, so that the two sides cannot both profit from repetitions. If our answers are independent, then with high probability all repeated answers are in a small set that depends only on our policy, and the rival can choose an answer that dominates this whole set. The following lemma gives us a set in which this is possible.
+
+\begin{lemma}[\lean{exists_dominates}]\label{lem:dominate}
+For every integer $h\ge1$ there are a finite set $Y$ and a relation $\to$ on $Y$ such that $y\to z$ and $z\to y$ never hold together, and for every set $H$ of at most $h$ elements of $Y$ there is a $y\in Y$ with $y\to z$ for all $z\in H$.
+\end{lemma}
+\begin{proof}
+Let $Y$ be the set of pairs $(i,A)$, where $i\in\{1,\dots,h^2+1\}$ and $A$ is a subset of $\{1,\dots,h^2+1\}$ with at most $h$ elements. Let $(i,A)\to(j,B)$ mean that $j\in A$ and $i\notin B$. Then $y\to z$ and $z\to y$ exclude each other. Given $(j_1,B_1),\dots,(j_g,B_g)$ with $g\le h$, let $A=\{j_1,\dots,j_g\}$. The union of the sets $B_1,\dots,B_g$ has at most $h^2$ elements, so there is an $i$ outside of it, and we take $y=(i,A)$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:natural}]
+Let $h\ge k^2/\varepsilon$ be an integer, and take $Y$ and $\to$ from Lemma~\ref{lem:dominate}. For multisets $S$ and $T$, let $\beta(S,T)$ be the largest multiplicity in $S$ of an answer $y$ such that $y\to z$ for all $z$ that occur at least twice in $T$. If there is no such $y$, let $\beta(S,T)=0$. We define
+\[
+W(S,T)=\begin{cases}
+\min\bigl\{1,\frac{\beta(S,T)}{k+1}\bigr\}&\text{if }1\le\abs T\le k,\\
+0&\text{if }\abs T>k,\text{ or if }S=T=\emptyset,\\
+1&\text{if }T=\emptyset\ne S,
+\end{cases}
+\qquad V(S,T)=1-W(T,S).
+\]
+
+Part (1) holds by definition. If $1\le\abs T\le k$, then $W(\{y\},T)\le\frac1{k+1}\le\frac1{\abs T+1}$, and if $\abs T>k$, then $W(\{y\},T)=0$. This gives (2). For fixed $T$, the multiplicity of an answer in $S_1+S_2$ is the sum of its multiplicities in $S_1$ and $S_2$. So $\beta(S_1+S_2,T)\le\beta(S_1,T)+\beta(S_2,T)$, which gives (3) for $1\le\abs T\le k$, and the other cases are easy.
+
+The preference is natural. More answers in $S$ do not decrease $\beta(S,T)$. More answers in $T$ can only add conditions on $y$, and so they do not increase $\beta(S,T)$. When $T$ grows from the empty set, or beyond $k$ elements, $W(S,T)$ does not increase either. It remains to show that $W(S,T)\le V(S,T)$, that is, $W(S,T)+W(T,S)\le1$. If one of the two terms is $0$, this is clear. If neither is $0$, then $S$ and $T$ are nonempty and have at most $k$ elements. Suppose that $\beta(S,T)\ge2$ and $\beta(T,S)\ge2$. Then some $y$ occurs twice in $S$, some $z$ occurs twice in $T$, and we have $y\to z$ and $z\to y$, which is impossible. So one of the two numbers is at most $1$. The other is at most $k$, and the sum of the two probabilities is at most $1$.
+
+Now let $p$ be a distribution on $Y$. The set $H$ of all $z$ with $p(z)\ge\frac1h$ has at most $h$ elements. We choose $y$ with $y\to z$ for all $z\in H$, and let the rival show $\ell$ copies of $y$. The probability that some $z\notin H$ occurs twice among our $k$ independent answers is at most
+\[
+k^2\sum_{z\notin H}p(z)^2\le\frac{k^2}h\sum_zp(z)=\frac{k^2}h\le\varepsilon .
+\]
+Otherwise all repeated answers are in $H$, the rival has $\beta=\ell$, and the rival strictly wins with probability $\min\{1,\frac\ell{k+1}\}$. So we win with probability at most $\gen(k,\ell)+\varepsilon$.
+\end{proof}
+
+\begin{remark}\label{rem:half}
+For arbitrary policies more is possible if the preference is natural. Suppose that it is natural and satisfies (1), and that $k\ge\ell$. Against a known rival $\sigma$ we show a list $S$ from $\sigma$ and any $k-\ell$ further answers. If $T$ is the list of the rival, then $\E W(T,S)=\E W(S,T)\le\E V(S,T)=1-\E W(T,S)$, so $\E W(T,S)\le\frac12$. The further answers do not increase $W(T,S)$. So we win with probability at least $\frac12$, and by the minimax theorem some policy does so against every rival. If we replace $W(a,b)$ by $\min\{\frac12,\frac a{b+1}\}$ for $b\ge1$ in the proof of Theorem~\ref{thm:general}, we get a natural preference with (1)--(4) in which we win with probability exactly $\max\{\frac12,\gen(k,\ell)\}$. So for $k\ge\ell$ this is the best rate of arbitrary policies for natural preferences with (1)--(3).
+
+For $\ell\ge k+\frac{k+1}2$ the best rate is $0$. To see this, take one answer, and let
+\[
+g(a)=\min\Bigl\{1,\ \frac a{k+1},\ \frac12+\frac{\max\{0,a-k\}}{k+1}\Bigr\}.
+\]
+Let $W(a,b)=g(a)$ for $1\le b\le k$ and $W(a,b)=0$ for $b>k$. As before let $W(a,0)=1$ for $a\ge1$ and $W(0,0)=0$. The function $g$ is increasing, and $g(a+a')\le g(a)+g(a')$, which gives (3). Part (2) follows from $g(1)=\frac1{k+1}$. If $a,b\le k$, then $W(a,b)$ and $W(b,a)$ are at most $\frac12$, unless $a=0$ or $b=0$, and in all other cases one of them is $0$. So the preference is natural. Finally $g(\ell)=1$, so $V(k,\ell)=1-W(\ell,k)=0$. We have not determined the rate for the numbers $\ell$ between $k$ and $k+\frac{k+1}2$.
+\end{remark}
+
+\section{The formal proof}\label{sec:lean}
+
+Theorems~\ref{thm:any}--\ref{thm:natural}, and the formula for Plackett--Luce preferences with finitely many users, are formalized in Lean~4 \cite{Lean4} with Mathlib \cite{Mathlib}. The statements, with all definitions that they use, are in one file of 270 lines, \texttt{RivalChallenge.lean}, which leaves out their proofs. The proofs of the same statements are in separate modules. The formal proof assumes nothing beyond the statements, and uses only Lean's standard axioms: propositional extensionality, quotient soundness and choice. The names, all in the namespace \lean{AnswerRates}, are as follows. Lemma~\ref{lem:dominate} is \lean{exists_dominates} in the modules with the proofs.
+\par\bigskip
+\begin{center}
+\footnotesize
+\begin{tabular}{@{}ll@{}}
+\toprule
+Theorem~\ref{thm:any}&\lean{anyPolicy_rate}\\
+Theorem~\ref{thm:ind}&\lean{independentPolicy_rate}\\
+Theorem~\ref{thm:indrival}&\lean{independentRival_rate}\\
+Theorem~\ref{thm:sharp}, rankings&\lean{rankings_sharp}\\
+Theorem~\ref{thm:sharp}, Plackett--Luce preferences&\lean{plackettLuce_sharp}\\
+Theorem~\ref{thm:general}&\lean{generalPreferences_sharp}\\
+Theorem~\ref{thm:natural}&\lean{naturalPreferences_sharp}\\
+The formula for Plackett--Luce preferences&\lean{plackettLuce_winGiven}\\
+\bottomrule
+\end{tabular}
+\end{center}
+\bigskip
+
+The best rate is defined as in the introduction (\lean{IsOptimalRate}). The users form a probability space, and each $Q_{\omega,y}$ depends measurably on $\omega$ (\lean{Population}). In our examples for part (ii) of the definition there are finitely many users. In Theorem~\ref{thm:sharp} the utility of an answer in a ranking is its position, counted from the worst answer. Part (4) of Property~1 is called \lean{Submodular}, and parts (1)--(3) are called \lean{Property1}.
+
+The formal proof follows the sections above, with small differences in form. The cyclic positions and the draws from the rival's policy are sums over finite sets. In the proof of Theorem~\ref{thm:indrival}, the bound for $p=p'$ uses the $k+\ell$ cyclic shifts of the positions instead of a random order, and Lemma~\ref{lem:race} is a special case of this. In Proposition~\ref{prop:anylower}, Lean picks one good list for each known rival instead of a random one. In Theorem~\ref{thm:sharp} the scores of the answers for Plackett--Luce preferences are integers, but not consecutive ones. The formula for these preferences is proved with an integral. Mathlib contains Sion's theorem, and we use it for all minimax arguments.
+
+The following is not part of the formalization:
+\begin{itemize}[leftmargin=1.8em]
+\item the lower bound $\gen(k,\ell)$ for general preferences, for which we cite \cite{CZ}, and so also the statement that $\gen(k,\ell)$ is the best rate for them;
+\item the fact that random utility preferences are natural and have Property~1, that part (1) can be stated for policies, and that the example for Theorem~\ref{thm:general} is not natural;
+\item the comparisons in Remark~\ref{rem:compare}, and Remark~\ref{rem:half};
+\item the calculation for two groups of users, the limits for large $\ell$, and Table~\ref{tab:values};
+\item everything that is said about earlier work and about the use of the results.
+\end{itemize}
+
+\begin{thebibliography}{99}
+\bibitem{CZ} Y.~Cai and W.~Zheng, \emph{Asymptotic universal alignment: a new alignment framework via test-time scaling}, arXiv:2601.08777v3, 2026.
+\bibitem{CLRVW} M.~Charikar, A.~Lassota, P.~Ramakrishnan, A.~Vetta and K.~Wang, \emph{Six candidates suffice to win a voter majority}, arXiv:2411.03390, 2024.
+\bibitem{CJMW} Y.~Cheng, Z.~Jiang, K.~Munagala and K.~Wang, \emph{Group fairness in committee selection}, arXiv:1905.04438, 2019.
+\bibitem{Eck} H.~Eckersley, \emph{Exact stable lotteries for monotone committee preferences}, Hexagon 2612.06623, 2026.
+\bibitem{JMW} Z.~Jiang, K.~Munagala and K.~Wang, \emph{Approximately stable committee selection}, in: Proceedings of the 52nd Annual ACM SIGACT Symposium on Theory of Computing (STOC 2020), ACM, 2020; arXiv:1910.14008.
+\bibitem{Lean4} L.~de~Moura and S.~Ullrich, \emph{The Lean~4 theorem prover and programming language}, in: Automated Deduction -- CADE~28, Lecture Notes in Comput. Sci.~12699, Springer, 2021, 625--635.
+\bibitem{Mathlib} The mathlib Community, \emph{The Lean mathematical library}, in: Proceedings of the 9th ACM SIGPLAN International Conference on Certified Programs and Proofs (CPP 2020), ACM, 2020, 367--381.
+\bibitem{Sion} M.~Sion, \emph{On general minimax theorems}, Pacific J. Math.~8 (1958), no.~1, 171--176.
+\end{thebibliography}
+
+\end{document}

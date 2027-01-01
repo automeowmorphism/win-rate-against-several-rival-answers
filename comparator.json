@@ -1,0 +1,19 @@
+{
+  "challenge_module": "RivalChallenge",
+  "solution_module": "Rival",
+  "theorem_names": [
+    "AnswerRates.plackettLuce_winGiven",
+    "AnswerRates.anyPolicy_rate",
+    "AnswerRates.independentPolicy_rate",
+    "AnswerRates.independentRival_rate",
+    "AnswerRates.rankings_sharp",
+    "AnswerRates.plackettLuce_sharp",
+    "AnswerRates.generalPreferences_sharp",
+    "AnswerRates.naturalPreferences_sharp"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ]
+}
